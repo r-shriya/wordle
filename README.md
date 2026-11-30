@@ -106,6 +106,24 @@ docker compose down
 
 API documentation is automatically available at `http://localhost:8000/docs`.
 
+#### Running the backend without Docker (local virtualenv)
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn main:app --reload --port 8000
+```
+
+#### Running the backend tests
+
+```bash
+cd backend
+source .venv/bin/activate
+pytest
+```
+
 **Key files to modify:**
 - `backend/main.py` - Add your API endpoints here
 - `backend/requirements.txt` - Add any additional Python dependencies
