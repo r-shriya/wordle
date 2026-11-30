@@ -1,0 +1,5 @@
+# Local development files that should not be copied into the Docker image
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
