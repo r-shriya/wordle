@@ -8,7 +8,7 @@ This document tracks the build plan and the design decisions made in each phase,
 |---|---|---|
 | 0. Setup | Dev environment, test tooling, this plan | Done |
 | 1. Scoring logic | `score_guess` (incl. duplicate letters), game status rules | Done |
-| 2. Word lists | Answer + allowed-guess lists for 5–8 letters, validation | Not started |
+| 2. Word lists | Answer + allowed-guess lists for 5–8 letters, validation | Done |
 | 3. Storage | SQLite persistence for games and guesses | Not started |
 | 4. API | REST endpoints, error handling, API tests | Not started |
 | 5. Frontend foundation | API client, routing, cleanup of template | Not started |
@@ -58,3 +58,37 @@ correct final guess wins), `lost` once `max_guesses` is reached, otherwise
 `in_progress`.
 
 **Tests were written before each implementation** (see commit history).
+
+### Phase 2 — Word lists
+
+**Source: the public-domain ENABLE word list**, used by many word games. It is
+modern and contains no capitalised proper nouns. A live dictionary API was
+rejected: it adds latency, rate limits, flaky tests, and a hard runtime
+dependency.
+
+**Lists are generated once and committed** (`backend/words/`). The generator,
+`backend/scripts/build_word_lists.py`, is committed too so the lists are
+reproducible. The app needs no network access and no extra runtime packages.
+
+**Two lists per length.** *Allowed guesses* = every ENABLE word of that length
+(plurals included — guessing a plural is legal). *Answers* = a curated subset:
+1. **Common words only:** `wordfreq` Zipf frequency ≥ 3.5 (≈ 3 per million
+   words). 3.0 let in obscure/crude words; 4.0 cut variety roughly in half.
+2. **No plurals (rule 4):** a word ending in S (not SS) is dropped if its
+   singular is a word: CRANE**S**, BOX**ES**, BERR**IES**, KNI**VES**/WOL**VES**.
+3. **Exclusions** (`answer_exclusions.txt`): profanity and slurs, and words
+   whose everyday meaning is a proper name (PARIS, TEXAS, HENRY…). These can
+   still be guessed; they just never become answers.
+
+Words ending in -ED / -ING are kept as answers; the README only forbids plurals.
+Result: 1,266–1,567 answers and 8,636–28,420 allowed guesses per length.
+
+**No repeated answers until the pool runs out.** The original Wordle never
+repeated an answer (2021 – Feb 2026); since 2 Feb 2026 the NYT reuses old
+answers because its list was running out after four years of daily puzzles.
+Our pool is far from exhausted, and players can start games back-to-back, so
+pure random picks would repeat after ~40 games of one length. New games skip
+answers already used; once all are used, repeats are allowed.
+
+**Randomness is injectable.** `random_answer(length, exclude, rng)` takes an
+optional `random.Random`, so tests get reproducible answers without patching.
