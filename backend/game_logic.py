@@ -10,6 +10,26 @@ class LetterStatus(str, Enum):
     ABSENT = "absent"  # letter is not in the answer, or all its copies are used up (gray)
 
 
+class GameStatus(str, Enum):
+    IN_PROGRESS = "in_progress"
+    WON = "won"
+    LOST = "lost"
+
+
+def max_guesses(word_length: int) -> int:
+    """Players always get one more guess than the number of letters."""
+    return word_length + 1
+
+
+def game_status(guesses: list[str], answer: str) -> GameStatus:
+    """Decide the game's status from the guesses made so far."""
+    if guesses and guesses[-1].upper() == answer.upper():
+        return GameStatus.WON
+    if len(guesses) >= max_guesses(len(answer)):
+        return GameStatus.LOST
+    return GameStatus.IN_PROGRESS
+
+
 def score_guess(guess: str, answer: str) -> list[LetterStatus]:
     """Return a status for each letter of `guess` compared against `answer`.
 
