@@ -3,6 +3,10 @@
 from collections import Counter
 from enum import Enum
 
+# Players can choose any word length in this range (inclusive).
+MIN_WORD_LENGTH = 5
+MAX_WORD_LENGTH = 8
+
 
 class LetterStatus(str, Enum):
     CORRECT = "correct"  # right letter, right spot (green)
