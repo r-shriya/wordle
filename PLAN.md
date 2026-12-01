@@ -225,8 +225,10 @@ no extra API field needed.
 **One input path for both keyboards.** Physical `keydown` and on-screen clicks
 go through the same `handleKey`. Safeguards: shortcuts with Cmd/Ctrl/Alt are
 ignored (Cmd+R still works); a clicked on-screen key drops focus so a later
-physical Enter doesn't press it too; a ref blocks a second request if Enter is
-pressed twice before React re-renders.
+physical Enter doesn't press it too; a ref locks submitting for the current
+row until the page has re-rendered with the new guess, so a double Enter (or
+holding Enter) can't send the same guess twice (see Phase 8 for how this was
+found to need strengthening).
 
 **The server stays the source of truth.** After each guess the page replaces
 its game state with the server's response; the only client-owned state is the
@@ -287,6 +289,16 @@ unique `(game_id, position)` constraint already kept the data correct, but the
 rejected request crashed with a 500. `submit_guess` now rolls back and raises
 `ConcurrentGuessError` → 409 "Another guess was submitted at the same time.
 Please try again." A regression test reproduces the race with two sessions.
+
+**Automated browser testing in real Chrome.** A Playwright script played the
+app like a user: 53 checks covering the empty home page, physical and
+on-screen typing, rejected guesses (toast, shake, letters kept, no turn used),
+key colors, refresh, winning on guess 4, losing, Play again, the two-section
+game list, back button, not-found pages, an 8-letter board on a 375px phone
+(no sideways scrolling, every key fits, tiles stay square), dark mode, and no
+JavaScript errors. It found that a rapid double Enter could still submit a
+guess twice when the server replied before React re-rendered; the submit lock
+now holds until the new guess is on screen.
 
 **README rewritten for someone running the app for the first time:** quick
 start (Docker or manual), how to play, tests, API reference with an example,
@@ -353,6 +365,7 @@ during the process:
 | Writing the response schemas | SQLite drops timezones, so timestamps would have been shown in the wrong time zone. | Timestamps are re-marked as UTC; test added. |
 | Writing the storage tests | SQLite ignores foreign keys by default, so orphaned guesses could be saved. | Foreign keys switched on for every connection; test added. |
 | AI, while designing the game page | Two very fast Enter presses could submit the same guess twice. | A ref blocks a second request while one is in flight. |
+| Automated browser testing (Chrome via Playwright) I asked for | That guard was incomplete: if the server answered before React re-rendered, a second Enter resent the same word (3 of 40 rapid double-Enters recorded a duplicate guess). | The lock now stays on for that row until the page shows the new guess; 0 of 100 after the fix. |
 | Verifying the Docker build | The image included the local virtualenv and game database. | `.dockerignore` excludes them. |
 | Edge-case testing I asked for before submitting | Simultaneous guesses on one game returned 500 errors (27 of 40 requests). I had earlier left this out of scope as unlikely; testing proved it real. | Caught the database's duplicate rejection and return 409 with a retry message; regression test added. |
 
