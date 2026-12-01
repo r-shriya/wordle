@@ -9,7 +9,7 @@ This document tracks the build plan and the design decisions made in each phase,
 | 0. Setup | Dev environment, test tooling, this plan | Done |
 | 1. Scoring logic | `score_guess` (incl. duplicate letters), game status rules | Done |
 | 2. Word lists | Answer + allowed-guess lists for 5–8 letters, validation | Done |
-| 3. Storage | SQLite persistence for games and guesses | Not started |
+| 3. Storage | SQLite persistence for games and guesses | Done |
 | 4. API | REST endpoints, error handling, API tests | Not started |
 | 5. Frontend foundation | API client, routing, cleanup of template | Not started |
 | 6. Game screen | Board, input handling, on-screen + physical keyboard | Not started |
@@ -92,3 +92,37 @@ answers already used; once all are used, repeats are allowed.
 
 **Randomness is injectable.** `random_answer(length, exclude, rng)` takes an
 optional `random.Random`, so tests get reproducible answers without patching.
+
+### Phase 3 — Storage
+
+**SQLite via SQLModel.** Games must survive restarts (the dev server's
+`--reload` restarts on every save, wiping any in-memory store). SQLite is a
+single file with no extra service; SQLModel (by FastAPI's author) maps tables
+to typed Python classes. Postgres would be the next step for multi-instance
+deployment — only `DATABASE_URL` and the driver would change.
+
+**Database file at `backend/data/wordle.db`, gitignored.** It sits inside the
+folder Docker mounts, so data survives container rebuilds. Override with the
+`DATABASE_URL` environment variable.
+
+**Two tables: `games` and `guesses`.** Guesses are rows with a `position`,
+returned in order via the relationship. Only raw facts are stored (answer,
+guessed words); feedback and max guesses are derived, so they can't go stale.
+Status *is* stored so "list in-progress games" is a simple query.
+
+**UUID game ids.** There is no login, so unguessable ids are what stop
+someone from enumerating `/games/1`, `/games/2`… and reading other games.
+
+**Integrity enforced by the database.** A unique `(game_id, position)`
+constraint blocks a double-submitted guess from creating two "guess #3" rows.
+SQLite foreign keys are switched on explicitly (they are off by default).
+
+**A service layer (`services.py`) owns the game rules.** `create_game`,
+`get_game`, `list_games`, `submit_guess` raise domain errors
+(`GameNotFoundError`, `GameOverError`, `InvalidGuessError`,
+`InvalidWordLengthError`); the API maps them to HTTP codes. Rules are tested
+without HTTP. Invalid guesses are rejected before anything is saved, so they
+never use a turn. Repeating an earlier guess is allowed, as in the original game.
+
+**`list_games` returns all games, newest first**, so both in-progress and
+finished games appear in history.
