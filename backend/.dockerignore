@@ -3,3 +3,6 @@
 __pycache__/
 .pytest_cache/
 *.pyc
+
+# Local SQLite database: created at runtime, never baked into the image
+data/
