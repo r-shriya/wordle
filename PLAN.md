@@ -12,7 +12,7 @@ This document tracks the build plan and the design decisions made in each phase,
 | 3. Storage | SQLite persistence for games and guesses | Done |
 | 4. API | REST endpoints, error handling, API tests | Done |
 | 5. Frontend foundation | API client, routing, cleanup of template | Done |
-| 6. Game screen | Board, input handling, on-screen + physical keyboard | Not started |
+| 6. Game screen | Board, input handling, on-screen + physical keyboard | Done |
 | 7. Multiple games & end states | New game picker, game list, win/loss, errors | Not started |
 | 8. Polish & submission | Responsive layout, Docker check, final README | Not started |
 
@@ -194,3 +194,37 @@ Phase 6). Visual behaviour is verified by playing the game.
 
 **Navigating between games remounts the game page** (`key={id}`), so no
 state from the previous game can leak into the next one.
+
+### Phase 6 — Game screen
+
+**Typing rules live in a pure reducer** (`src/game/input.js`): add a letter
+(ignored when the row is full), backspace, lock input while a guess is in
+flight, clear the row on success. Unit tested with Vitest; components only
+dispatch actions.
+
+**Rejected guesses keep their letters, shake the row, and show a toast.** The
+player can fix a one-letter typo instead of retyping (matters most for 8-letter
+words). "Not enough letters" is caught in the browser without a request; "Not
+in word list" comes from the server's `detail` message. The shake is skipped
+for users who prefer reduced motion.
+
+**Messages are temporary toasts** in a fixed-height region above the board, so
+the layout never jumps; `aria-live` announces them to screen readers.
+
+**The board is one component for every length.** CSS Grid with
+`repeat(var(--cols), 1fr)`; tiles are square (`aspect-ratio`) and shrink on
+narrow screens, so 8×9 boards fit a phone.
+
+**Keyboard keys show each letter's best status** across all guesses
+(green > yellow > gray), computed in the browser from the guess history —
+no extra API field needed.
+
+**One input path for both keyboards.** Physical `keydown` and on-screen clicks
+go through the same `handleKey`. Safeguards: shortcuts with Cmd/Ctrl/Alt are
+ignored (Cmd+R still works); a clicked on-screen key drops focus so a later
+physical Enter doesn't press it too; a ref blocks a second request if Enter is
+pressed twice before React re-renders.
+
+**The server stays the source of truth.** After each guess the page replaces
+its game state with the server's response; the only client-owned state is the
+row being typed.
