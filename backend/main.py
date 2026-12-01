@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from db import create_db_and_tables
 from routes import router as games_router
 from services import (
+    ConcurrentGuessError,
     GameNotFoundError,
     GameOverError,
     InvalidGuessError,
@@ -40,6 +41,7 @@ app.include_router(games_router)
 _ERROR_STATUS = {
     GameNotFoundError: status.HTTP_404_NOT_FOUND,
     GameOverError: status.HTTP_409_CONFLICT,
+    ConcurrentGuessError: status.HTTP_409_CONFLICT,
     InvalidGuessError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     InvalidWordLengthError: status.HTTP_422_UNPROCESSABLE_CONTENT,
 }

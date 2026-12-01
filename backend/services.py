@@ -7,6 +7,7 @@ HTTP status code each error becomes.
 import random
 import uuid
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from game_logic import MAX_WORD_LENGTH, MIN_WORD_LENGTH, GameStatus, game_status
@@ -28,6 +29,10 @@ class InvalidGuessError(Exception):
 
 class InvalidWordLengthError(Exception):
     """The requested word length is outside the supported range."""
+
+
+class ConcurrentGuessError(Exception):
+    """Another guess for the same game was saved at the same moment."""
 
 
 def create_game(session: Session, word_length: int, rng: random.Random = random) -> Game:
@@ -74,6 +79,14 @@ def submit_guess(session: Session, game: Game, word: str) -> Game:
 
     game.guesses.append(Guess(position=len(game.guesses) + 1, word=word))
     game.status = game_status([g.word for g in game.guesses], game.answer)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Another request saved a guess at this position first; the unique
+        # (game_id, position) constraint rejected ours. Undo and report it.
+        session.rollback()
+        raise ConcurrentGuessError(
+            "Another guess was submitted at the same time. Please try again."
+        ) from None
     session.refresh(game)
     return game
