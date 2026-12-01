@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { getGame, submitGuess } from '../api'
+import { Link, useNavigate, useParams } from 'react-router'
+import { createGame, getGame, submitGuess } from '../api'
 import Board from '../components/Board.jsx'
+import EndBanner from '../components/EndBanner.jsx'
 import Keyboard from '../components/Keyboard.jsx'
 import Toast from '../components/Toast.jsx'
 import { initialInputState, inputReducer, interpretKey } from '../game/input'
@@ -53,6 +54,19 @@ function GameView({ game, onGameUpdate }) {
   const submittingRef = useRef(false)
 
   const inProgress = game.status === 'in_progress'
+  const navigate = useNavigate()
+  const [startingNext, setStartingNext] = useState(false)
+
+  async function playAgain() {
+    setStartingNext(true)
+    try {
+      const next = await createGame(game.word_length)
+      navigate(`/games/${next.id}`)
+    } catch (err) {
+      showToast(err.message)
+      setStartingNext(false)
+    }
+  }
 
   const showToast = useCallback((message) => setToast({ message, id: Date.now() }), [])
   const hideToast = useCallback(() => setToast(null), [])
@@ -127,8 +141,7 @@ function GameView({ game, onGameUpdate }) {
         shakeKey={input.rejections}
       />
 
-      {/* The win/loss banner is added in Phase 7 */}
-      {!inProgress && <p className="muted">Game {game.status}.</p>}
+      {!inProgress && <EndBanner game={game} onPlayAgain={playAgain} starting={startingNext} />}
 
       <Keyboard
         statuses={keyboardStatuses(game.guesses)}
