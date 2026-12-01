@@ -68,10 +68,15 @@ def test_get_unknown_game_is_404(client):
     assert "not found" in response.json()["detail"]
 
 
-def test_get_game_with_malformed_id_is_422(client):
+def test_get_game_with_malformed_id_is_404(client):
+    # A URL like /games/abc points at a game that doesn't exist, same as an unknown UUID
     response = client.get("/games/not-a-uuid")
-    assert response.status_code == 422
-    assert isinstance(response.json()["detail"], str)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Game not-a-uuid not found"
+
+
+def test_guess_on_malformed_id_is_404(client):
+    assert guess(client, "not-a-uuid", "CRANE").status_code == 404
 
 
 # --- POST /games/{id}/guesses ---

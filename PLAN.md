@@ -150,7 +150,7 @@ can't be read from network traffic mid-game but losers still learn the word.
 **The game list returns summaries** (status, guesses used, etc.), not full
 boards: what a list row needs, without re-scoring every guess of every game.
 
-**Status codes:** `201` game created · `404` unknown game · `409` guess on a
+**Status codes:** `201` game created · `404` unknown or malformed game id · `409` guess on a
 finished game (conflicts with the game's state) · `422` bad word length,
 non-letters, wrong-length guess, or "Not in word list". Invalid guesses never
 use a turn.

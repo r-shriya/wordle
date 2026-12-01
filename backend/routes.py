@@ -16,6 +16,15 @@ router = APIRouter(prefix="/games", tags=["games"])
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
+def _parse_game_id(raw_id: str) -> uuid.UUID:
+    """A malformed id can't match any game, so treat it as 'not found' (404),
+    the same as a well-formed id that doesn't exist."""
+    try:
+        return uuid.UUID(raw_id)
+    except ValueError:
+        raise services.GameNotFoundError(f"Game {raw_id} not found") from None
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_game(session: SessionDep, body: CreateGameRequest | None = None) -> GameState:
     """Start a new game. Word length defaults to 5 if no body is sent."""
@@ -30,12 +39,12 @@ def list_games(session: SessionDep) -> list[GameSummary]:
 
 
 @router.get("/{game_id}")
-def get_game(game_id: uuid.UUID, session: SessionDep) -> GameState:
-    return GameState.from_game(services.get_game(session, game_id))
+def get_game(game_id: str, session: SessionDep) -> GameState:
+    return GameState.from_game(services.get_game(session, _parse_game_id(game_id)))
 
 
 @router.post("/{game_id}/guesses")
-def submit_guess(game_id: uuid.UUID, body: GuessRequest, session: SessionDep) -> GameState:
+def submit_guess(game_id: str, body: GuessRequest, session: SessionDep) -> GameState:
     """Submit a guess. Returns the full updated game state."""
-    game = services.get_game(session, game_id)
+    game = services.get_game(session, _parse_game_id(game_id))
     return GameState.from_game(services.submit_guess(session, game, body.guess))
