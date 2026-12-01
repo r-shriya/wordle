@@ -298,7 +298,9 @@ game list, back button, not-found pages, an 8-letter board on a 375px phone
 (no sideways scrolling, every key fits, tiles stay square), dark mode, and no
 JavaScript errors. It found that a rapid double Enter could still submit a
 guess twice when the server replied before React re-rendered; the submit lock
-now holds until the new guess is on screen.
+now holds until the new guess is on screen. Reviewing its screenshots also
+showed that in dark mode, eliminated (gray) keys were *lighter* than untried
+keys, so they stood out instead of receding; the dark palette was corrected.
 
 **README rewritten for someone running the app for the first time:** quick
 start (Docker or manual), how to play, tests, API reference with an example,

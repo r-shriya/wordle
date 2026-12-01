@@ -30,7 +30,8 @@
     --color-muted: #9ca3af;
     --color-border: #3f444d;
     --color-border-strong: #9ca3af;
-    --color-key: #4b5563;
+    --color-key: #5b6270; /* untried keys: lighter than eliminated letters */
+    --color-absent: #3a3f47; /* eliminated letters recede, as in light mode */
     --color-error-bg: #451a1a;
     --color-error-text: #fecaca;
   }
