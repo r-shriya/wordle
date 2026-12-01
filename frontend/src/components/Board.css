@@ -1,0 +1,74 @@
+.board {
+  --gap: 0.35rem;
+  /* Tiles shrink to fit narrow screens, up to 3.5rem each */
+  width: min(100%, calc(var(--cols) * 3.5rem + (var(--cols) - 1) * var(--gap)));
+  display: grid;
+  gap: var(--gap);
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: var(--gap);
+}
+
+.board-row--shake {
+  animation: shake 0.4s ease-in-out;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+.tile {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-border);
+  border-radius: 4px;
+  font-size: clamp(1rem, 6vw, 1.75rem);
+  font-weight: 700;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.tile--filled {
+  border-color: var(--color-border-strong);
+}
+
+.tile--correct,
+.tile--present,
+.tile--absent {
+  border-color: transparent;
+  color: #fff;
+}
+
+.tile--correct {
+  background: var(--color-correct);
+}
+
+.tile--present {
+  background: var(--color-present);
+}
+
+.tile--absent {
+  background: var(--color-absent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-row--shake {
+    animation: none;
+  }
+}
