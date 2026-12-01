@@ -13,7 +13,7 @@ This document tracks the build plan and the design decisions made in each phase,
 | 4. API | REST endpoints, error handling, API tests | Done |
 | 5. Frontend foundation | API client, routing, cleanup of template | Done |
 | 6. Game screen | Board, input handling, on-screen + physical keyboard | Done |
-| 7. Multiple games & end states | New game picker, game list, win/loss, errors | Not started |
+| 7. Multiple games & end states | New game picker, game list, win/loss, errors | Done |
 | 8. Polish & submission | Responsive layout, Docker check, final README | Not started |
 
 ## Decisions
@@ -228,3 +228,22 @@ pressed twice before React re-renders.
 **The server stays the source of truth.** After each guess the page replaces
 its game state with the server's response; the only client-owned state is the
 row being typed.
+
+### Phase 7 — Multiple games & end states
+
+**The home page lists every game in two sections:** "Continue playing"
+(in progress) and "Finished" (with result and answer), each newest first, with
+a local date/time. Unfinished games stay easy to find; finished ones act as
+history. Rows link to `/games/:id`, so any game can be resumed.
+
+**A finished game shows a banner between the board and the keyboard**, not a
+modal, so the completed board stays visible and there is nothing to dismiss.
+It shows the result ("You got it in 4/6!", or "The word was MARKET." on a
+loss) and is announced to screen readers.
+
+**"Play again" starts a new game with the same word length** in one click;
+"All games" returns home to pick a different length. The button is disabled
+while the game is being created to prevent duplicates.
+
+**Text and grouping are pure, tested helpers** (`src/game/summary.js`), so
+the components only render.
