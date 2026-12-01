@@ -15,7 +15,7 @@ export function interpretKey(key) {
 export const initialInputState = {
   current: '', // letters typed in the active row
   submitting: false, // true while a guess request is in flight
-  rejections: 0, // increments on each rejected guess; used to replay the shake animation
+  rejections: 0, // rejected attempts on this row; each change replays the shake animation
 }
 
 export function inputReducer(state, action) {
@@ -32,7 +32,8 @@ export function inputReducer(state, action) {
       return { ...state, submitting: true }
 
     case 'submitSuccess':
-      return { ...state, current: '', submitting: false }
+      // Reset rejections too, so the next row isn't created mid-shake
+      return { ...state, current: '', submitting: false, rejections: 0 }
 
     case 'submitFailure':
       // Keep the letters so the player can fix a typo instead of retyping

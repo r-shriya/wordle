@@ -56,6 +56,43 @@
   color: var(--color-error-text);
 }
 
+.game {
+  gap: 1rem;
+}
+
+.game-topbar {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Reserve the toast's height so the board doesn't jump when one appears */
+.toast-region {
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toast {
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-weight: 600;
+  animation: toast-in 0.15s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
 .length-picker {
   display: flex;
   flex-wrap: wrap;

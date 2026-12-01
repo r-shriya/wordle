@@ -1,0 +1,57 @@
+.keyboard {
+  width: 100%;
+  max-width: 500px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  user-select: none;
+}
+
+.keyboard-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.3rem;
+}
+
+.key {
+  flex: 1;
+  max-width: 2.75rem;
+  height: 3.5rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-key);
+  color: inherit;
+  font-weight: 700;
+  font-size: 0.9rem;
+  touch-action: manipulation; /* no double-tap zoom on phones */
+}
+
+.key--wide {
+  flex: 1.5;
+  max-width: 4.25rem;
+  font-size: 0.75rem;
+}
+
+.key--correct,
+.key--present,
+.key--absent {
+  color: #fff;
+}
+
+.key--correct {
+  background: var(--color-correct);
+}
+
+.key--present {
+  background: var(--color-present);
+}
+
+.key--absent {
+  background: var(--color-absent);
+}
+
+.key:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

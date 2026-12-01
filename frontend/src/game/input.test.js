@@ -55,6 +55,14 @@ describe('inputReducer', () => {
     expect(state).toEqual({ ...initialInputState, rejections: 0 })
   })
 
+  it('resets the rejection count after a successful submit, so the next row does not shake', () => {
+    const state = inputReducer(
+      { current: 'CRANE', submitting: true, rejections: 2 },
+      { type: 'submitSuccess' },
+    )
+    expect(state.rejections).toBe(0)
+  })
+
   it('keeps the letters and counts a rejection after a failed submit', () => {
     const state = inputReducer({ ...typed('ABCDE'), submitting: true }, { type: 'submitFailure' })
     expect(state.current).toBe('ABCDE')
