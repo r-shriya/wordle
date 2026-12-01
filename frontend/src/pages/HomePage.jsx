@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { createGame } from '../api'
+import { createGame, listGames } from '../api'
+import GameList from '../components/GameList.jsx'
 
 const WORD_LENGTHS = [5, 6, 7, 8]
 
@@ -8,6 +9,18 @@ function HomePage() {
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState(null)
+  const [games, setGames] = useState(null) // null while loading
+  const [listError, setListError] = useState(null)
+
+  useEffect(() => {
+    let ignore = false
+    listGames()
+      .then((data) => !ignore && setGames(data))
+      .catch((err) => !ignore && setListError(err.message))
+    return () => {
+      ignore = true
+    }
+  }, [])
 
   async function startGame(wordLength) {
     setCreating(true)
@@ -44,7 +57,16 @@ function HomePage() {
         </p>
       )}
 
-      {/* The list of your games is added in Phase 7 */}
+      <h2>Your games</h2>
+      {listError ? (
+        <p className="error" role="alert">
+          {listError}
+        </p>
+      ) : games === null ? (
+        <p className="muted">Loading games…</p>
+      ) : (
+        <GameList games={games} />
+      )}
     </section>
   )
 }
