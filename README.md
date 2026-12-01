@@ -77,6 +77,17 @@ npm run dev
 
 The frontend will be available at `http://localhost:5173`.
 
+To run the frontend tests:
+
+```bash
+cd frontend
+npm test
+```
+
+The frontend calls the API at `http://localhost:8000` by default. To use a
+different backend, create `frontend/.env.local` containing
+`VITE_API_URL=https://your-backend.example.com` and restart `npm run dev`.
+
 **Key files to modify:**
 - `frontend/src/App.jsx` - Main application component, start building your UI here
 - `frontend/src/App.css` - Application styles
