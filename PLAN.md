@@ -11,7 +11,7 @@ This document tracks the build plan and the design decisions made in each phase,
 | 2. Word lists | Answer + allowed-guess lists for 5–8 letters, validation | Done |
 | 3. Storage | SQLite persistence for games and guesses | Done |
 | 4. API | REST endpoints, error handling, API tests | Done |
-| 5. Frontend foundation | API client, routing, cleanup of template | Not started |
+| 5. Frontend foundation | API client, routing, cleanup of template | Done |
 | 6. Game screen | Board, input handling, on-screen + physical keyboard | Not started |
 | 7. Multiple games & end states | New game picker, game list, win/loss, errors | Not started |
 | 8. Polish & submission | Responsive layout, Docker check, final README | Not started |
@@ -164,6 +164,33 @@ frontend can always display `detail` directly.
 **Timestamps are returned as UTC** (`...Z`). SQLite drops timezone info, so
 it is re-attached when building responses.
 
-**Tests never touch the real database:** `conftest.py` sets
+**Tests never touch the real database (backend):** `conftest.py` sets
 `DATABASE_URL=sqlite://` before the app is imported, and API tests override
 the session dependency with a fresh in-memory database.
+
+### Phase 5 — Frontend foundation
+
+**React Router with `/` (home) and `/games/:id` (a game).** Every game has its
+own URL, so refreshing keeps your place, the back button works, and games can
+be bookmarked — making the "multiple games" feature visible. Unknown paths
+show a "Page not found" page; unknown game ids show "Game not found".
+
+**New games start from the home page**, above the game list (Phase 7). The
+game page stays focused on playing.
+
+**One API module (`src/api.js`).** The base URL comes from `VITE_API_URL`
+(default `http://localhost:8000`). Failures throw `ApiError` with a message
+that is safe to display (the backend's `detail`) and the HTTP status, so the UI
+can treat 404 differently from 422. A network failure becomes "Could not reach
+the server. Is the backend running?".
+
+**Plain CSS with CSS variables.** No styling dependency. Colors are defined
+once in `index.css` (with a dark-mode variant); the board will use CSS Grid
+sized by word length. The green/yellow/gray shades are our own, not copied
+from the original game.
+
+**Vitest for frontend logic** (API client now; input and keyboard logic in
+Phase 6). Visual behaviour is verified by playing the game.
+
+**Navigating between games remounts the game page** (`key={id}`), so no
+state from the previous game can leak into the next one.
