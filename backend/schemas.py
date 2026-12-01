@@ -84,6 +84,30 @@ class GameState(BaseModel):
         )
 
 
+class GameSummary(BaseModel):
+    """A lightweight row for the game list (no per-guess feedback)."""
+
+    id: uuid.UUID
+    word_length: int
+    status: GameStatus
+    guesses_used: int
+    max_guesses: int
+    answer: str | None = Field(description="Only revealed once the game is won or lost")
+    created_at: datetime
+
+    @classmethod
+    def from_game(cls, game: Game) -> "GameSummary":
+        return cls(
+            id=game.id,
+            word_length=game.word_length,
+            status=game.status,
+            guesses_used=len(game.guesses),
+            max_guesses=max_guesses(game.word_length),
+            answer=game.answer if game.status != GameStatus.IN_PROGRESS else None,
+            created_at=_as_utc(game.created_at),
+        )
+
+
 def _as_utc(value: datetime) -> datetime:
     """SQLite stores datetimes without a timezone; they are always saved as UTC."""
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
