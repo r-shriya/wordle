@@ -49,9 +49,12 @@ function GameLoader({ id }) {
 function GameView({ game, onGameUpdate }) {
   const [input, dispatch] = useReducer(inputReducer, initialInputState)
   const [toast, setToast] = useState(null) // { message, id }
-  // A ref updates instantly, unlike state, so two fast Enter presses
-  // can't both start a request before React re-renders.
-  const submittingRef = useRef(false)
+  // Guards against submitting the same row twice (fast double Enter, or holding
+  // Enter down). Holds the guess count at which a submit started. It is only
+  // released on failure; after a success it stays until the page re-renders with
+  // the new guess (the count changes), so a key handler that still sees the old
+  // row can't resend it. A ref updates instantly, unlike state.
+  const lockedAtGuessCountRef = useRef(null)
 
   const inProgress = game.status === 'in_progress'
   const navigate = useNavigate()
@@ -71,26 +74,27 @@ function GameView({ game, onGameUpdate }) {
   const showToast = useCallback((message) => setToast({ message, id: Date.now() }), [])
   const hideToast = useCallback(() => setToast(null), [])
 
+  const typedWord = input.current // the letters in the active row
   const submit = useCallback(async () => {
-    if (submittingRef.current) return
-    if (input.current.length < game.word_length) {
+    const guessCount = game.guesses.length
+    if (lockedAtGuessCountRef.current === guessCount) return
+    if (typedWord.length < game.word_length) {
       dispatch({ type: 'reject' })
       showToast('Not enough letters')
       return
     }
-    submittingRef.current = true
+    lockedAtGuessCountRef.current = guessCount
     dispatch({ type: 'submitStart' })
     try {
-      const updated = await submitGuess(game.id, input.current)
+      const updated = await submitGuess(game.id, typedWord)
       dispatch({ type: 'submitSuccess' })
       onGameUpdate(updated)
     } catch (err) {
+      lockedAtGuessCountRef.current = null // allow fixing the word and retrying
       dispatch({ type: 'submitFailure' })
       showToast(err.message)
-    } finally {
-      submittingRef.current = false
     }
-  }, [input, game.id, game.word_length, onGameUpdate, showToast])
+  }, [typedWord, game.id, game.word_length, game.guesses.length, onGameUpdate, showToast])
 
   const handleKey = useCallback(
     (key) => {
