@@ -6,7 +6,11 @@ import pytest
 
 from game_logic import GameStatus
 from models import Game
+from sqlmodel import Session
+
+from db import create_db_and_tables, make_engine
 from services import (
+    ConcurrentGuessError,
     GameNotFoundError,
     GameOverError,
     InvalidGuessError,
@@ -133,3 +137,33 @@ def test_invalid_guess_is_rejected_and_does_not_use_a_turn(session, bad_guess, m
     with pytest.raises(InvalidGuessError, match=message):
         submit_guess(session, game, bad_guess)
     assert game.guesses == []
+
+
+# --- submit_guess: two requests for the same game at the same moment ---
+
+
+def test_simultaneous_guess_raises_concurrent_error_and_keeps_data_intact(tmp_path):
+    # A real file database, so two sessions behave like two separate requests
+    engine = make_engine(f"sqlite:///{tmp_path / 'race.db'}")
+    create_db_and_tables(engine)
+    with Session(engine) as setup:
+        game = Game(answer="CRANE", word_length=5)
+        setup.add(game)
+        setup.commit()
+        game_id = game.id
+
+    with Session(engine) as first, Session(engine) as second:
+        # Both requests load the game before either one saves a guess
+        game_in_first = get_game(first, game_id)
+        game_in_second = get_game(second, game_id)
+        assert game_in_first.guesses == [] and game_in_second.guesses == []
+
+        submit_guess(first, game_in_first, "SLATE")  # wins the race: guess #1
+        with pytest.raises(ConcurrentGuessError):
+            submit_guess(second, game_in_second, "MOIST")  # also tries to be guess #1
+
+        # The losing session is still usable afterwards
+        assert [g.word for g in get_game(second, game_id).guesses] == ["SLATE"]
+
+    with Session(engine) as check:
+        assert [(g.position, g.word) for g in get_game(check, game_id).guesses] == [(1, "SLATE")]
