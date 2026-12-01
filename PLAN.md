@@ -10,7 +10,7 @@ This document tracks the build plan and the design decisions made in each phase,
 | 1. Scoring logic | `score_guess` (incl. duplicate letters), game status rules | Done |
 | 2. Word lists | Answer + allowed-guess lists for 5–8 letters, validation | Done |
 | 3. Storage | SQLite persistence for games and guesses | Done |
-| 4. API | REST endpoints, error handling, API tests | Not started |
+| 4. API | REST endpoints, error handling, API tests | Done |
 | 5. Frontend foundation | API client, routing, cleanup of template | Not started |
 | 6. Game screen | Board, input handling, on-screen + physical keyboard | Not started |
 | 7. Multiple games & end states | New game picker, game list, win/loss, errors | Not started |
@@ -126,3 +126,44 @@ never use a turn. Repeating an earlier guess is allowed, as in the original game
 
 **`list_games` returns all games, newest first**, so both in-progress and
 finished games appear in history.
+
+### Phase 4 — API
+
+**Resource-oriented REST.** `POST /games`, `GET /games`, `GET /games/{id}`,
+`POST /games/{id}/guesses`. A guess is a new thing created under a game, so it
+is a `POST` to a sub-collection (not a `PATCH` of the game).
+
+**Layering:** `routes.py` (HTTP only) → `services.py` (rules, persistence) →
+`game_logic.py` (pure rules). `schemas.py` defines the public JSON, separate
+from the database tables, so the API can hide fields and add derived ones.
+
+**Guess responses return the full game state** — the same shape as
+`GET /games/{id}`. The client replaces its state with each response, so client
+and server can't drift apart.
+
+**Feedback is a list of `{letter, status}` objects**, mapping one-to-one onto
+UI tiles. Statuses are `correct` / `present` / `absent` (Phase 1).
+
+**The answer is `null` until the game is won or lost**, then revealed, so it
+can't be read from network traffic mid-game but losers still learn the word.
+
+**The game list returns summaries** (status, guesses used, etc.), not full
+boards: what a list row needs, without re-scoring every guess of every game.
+
+**Status codes:** `201` game created · `404` unknown game · `409` guess on a
+finished game (conflicts with the game's state) · `422` bad word length,
+non-letters, wrong-length guess, or "Not in word list". Invalid guesses never
+use a turn.
+
+**Every error body is `{"detail": "<readable message>"}`.** FastAPI's own
+validation errors (a list of objects) are flattened into one sentence, so the
+frontend can always display `detail` directly.
+
+**`POST /games` defaults to 5 letters** when no body is sent.
+
+**Timestamps are returned as UTC** (`...Z`). SQLite drops timezone info, so
+it is re-attached when building responses.
+
+**Tests never touch the real database:** `conftest.py` sets
+`DATABASE_URL=sqlite://` before the app is imported, and API tests override
+the session dependency with a fresh in-memory database.

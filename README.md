@@ -116,6 +116,22 @@ pip install -r requirements-dev.txt
 uvicorn main:app --reload --port 8000
 ```
 
+#### API reference
+
+| Method & path | Body | Returns |
+|---|---|---|
+| `POST /games` | `{"word_length": 5-8}` (optional, default 5) | `201` new game state |
+| `GET /games` | | List of game summaries, newest first |
+| `GET /games/{id}` | | Full game state |
+| `POST /games/{id}/guesses` | `{"guess": "crane"}` | Updated game state with per-letter feedback |
+
+Feedback statuses are `correct` (green), `present` (yellow), and `absent` (gray).
+The `answer` field is `null` until the game is won or lost. Errors return
+`{"detail": "message"}` with `404` (unknown game), `409` (game already over), or
+`422` (invalid word length or guess, e.g. "Not in word list").
+
+Try it interactively at `http://localhost:8000/docs`.
+
 #### Running the backend tests
 
 ```bash
