@@ -1,6 +1,8 @@
 # Implementation Plan & Design Decisions
 
-This document tracks the build plan and the design decisions made in each phase, with the reasoning behind them.
+This document tracks the build plan, the design decisions made in each phase
+with the reasoning behind them, and [how AI was used](#how-ai-was-used) to
+build the project. For setup and usage, see [README.md](README.md).
 
 ## Phases
 
@@ -14,7 +16,7 @@ This document tracks the build plan and the design decisions made in each phase,
 | 5. Frontend foundation | API client, routing, cleanup of template | Done |
 | 6. Game screen | Board, input handling, on-screen + physical keyboard | Done |
 | 7. Multiple games & end states | New game picker, game list, win/loss, errors | Done |
-| 8. Polish & submission | Responsive layout, Docker check, final README | Not started |
+| 8. Polish & submission | CI, full-app Docker setup, final README | Done |
 
 ## Decisions
 
@@ -151,7 +153,8 @@ can't be read from network traffic mid-game but losers still learn the word.
 boards: what a list row needs, without re-scoring every guess of every game.
 
 **Status codes:** `201` game created · `404` unknown or malformed game id · `409` guess on a
-finished game (conflicts with the game's state) · `422` bad word length,
+finished game, or a guess that lost a race with a simultaneous guess on the
+same game (both conflict with the game's state) · `422` bad word length,
 non-letters, wrong-length guess, or "Not in word list". Invalid guesses never
 use a turn.
 
@@ -247,3 +250,115 @@ while the game is being created to prevent duplicates.
 
 **Text and grouping are pure, tested helpers** (`src/game/summary.js`), so
 the components only render.
+
+### Phase 8 — Polish & submission
+
+**Two ways to run the app, both documented.** *Docker* (`docker compose up
+--build`) needs only Docker Desktop and starts the backend **and** frontend —
+the starter only containerised the backend, so reviewers would still have
+needed Node. *Manual* (Python + Node, two terminals) stays in the README for
+anyone without Docker. Both were verified on a clean build.
+
+**The frontend container runs the Vite dev server** with the source mounted,
+matching the backend's `--reload` setup, so both containers hot-reload. A
+production deployment would instead build static files (`npm run build`) and
+serve them from a web server.
+
+**Images contain only what they need.** `.dockerignore` files keep the local
+virtualenv, `node_modules` (macOS binaries would break on Linux), and the local
+game database out of the images.
+
+**Continuous integration with GitHub Actions** runs the backend tests on
+Python 3.12 (the Docker image's version; development used 3.13) and frontend
+lint, tests, and production build on Node 22, on every push. Reviewers can see
+the tests pass without running anything.
+
+**Edge-case testing against the running Docker app.** A script exercised 56
+cases over real HTTP: word-length boundaries and wrong types, malformed JSON,
+case/whitespace, non-English letters, emoji, SQL-injection and HTML strings,
+10,000-character guesses, winning on the last guess, losing, guessing after
+the end, answer secrecy, odd id formats, CORS from an unknown site, no repeated
+answers across 60 games, simultaneous guesses, and data surviving a container
+restart. It found one real bug (below); all 56 cases now pass.
+
+**Simultaneous guesses return 409, not 500.** Two requests for the same game
+at the same moment (two tabs, or a script) both tried to save guess #N. The
+unique `(game_id, position)` constraint already kept the data correct, but the
+rejected request crashed with a 500. `submit_guess` now rolls back and raises
+`ConcurrentGuessError` → 409 "Another guess was submitted at the same time.
+Please try again." A regression test reproduces the race with two sessions.
+
+**README rewritten for someone running the app for the first time:** quick
+start (Docker or manual), how to play, tests, API reference with an example,
+configuration, project structure, and troubleshooting. The original assignment
+is kept in a collapsible section.
+
+---
+
+## How AI was used
+
+The assessment encouraged AI use. This project was built with **Claude Code**
+(an AI coding assistant) in a deliberately structured way: **I made the
+decisions; the AI proposed options, wrote code in small steps, and explained
+it; I reviewed and tested every phase before it was pushed.**
+
+### The workflow
+
+1. **Plan first.** Before any code, the AI walked through every design decision
+   in the project (scoring location, storage, IDs, API shape, routing, styling…)
+   with the options and trade-offs for each. The phase plan above came out of
+   that discussion.
+2. **Decide at each step.** At the start of each phase or step, the AI asked
+   me the decisions that step depended on, with a recommendation and the
+   trade-offs. Nothing was decided silently; each decision is recorded in the
+   phase sections above.
+3. **Tests before code.** For every piece of logic, the AI wrote tests first,
+   I checked the expected values by hand (for example the duplicate-letter
+   scoring cases), the tests were committed failing, and then the
+   implementation was written to pass them. The commit history shows this
+   order: 10 `test(...)` commits each precede the code they test.
+4. **Small, explained commits.** Each step was committed separately with the
+   phase in the message (e.g. `feat(phase 3): ...`), and the AI explained what
+   every new file and change did.
+5. **Human verification at the end of every phase.** I ran the tests and
+   followed a manual checklist in the browser and API docs (including phone-width
+   layouts and error cases) before approving a push. The AI also checked each
+   phase against the README requirements.
+
+### Where I changed or questioned the AI's recommendations
+
+Most recommendations were accepted after discussing the trade-offs. These are
+the places where my input changed the outcome:
+
+| Topic | AI recommended | What I decided, and why |
+|---|---|---|
+| Where design notes live | A "Design" section in the README | A separate `PLAN.md`, updated every phase, so the README stays focused on running and using the app. |
+| Scoring tests | 9 cases, none with 8-letter duplicates | I asked for **8-letter cases with duplicate letters** too, since longer words are where repeated letters are most common. Two were added (`BALLOONS`/`BALLROOM`, `COOKBOOK`/`BOOKSHOP`). |
+| Repeated answers | Not raised; plain random choice | I asked the AI to **research what the real game does** first. Wordle never repeated answers until Feb 2026, when the NYT began reusing them because the list was running out. Our list is far from exhausted and games can be played back-to-back, so we chose **no repeats until every answer has been used**. |
+| Answers ending in -ED / -ING | Exclude them | **Kept.** The assignment only forbids plurals, and they keep the answer pool larger. |
+| Frontend in Docker | Offered as an optional extra | I asked for an explanation of **how this affects whoever follows the README** on a different machine before deciding. Result: support both paths (Docker and manual) so it works whether or not a reviewer has Docker. |
+| Repository setup | Began setup directly in the cloned template | I had the first setup attempt **reverted** and the untouched starter pushed to my own repository first, so the history shows a clean starting point. |
+| Documenting AI use | A section in the README | This section, in `PLAN.md`, alongside the design decisions. |
+
+### Problems caught by review and testing
+
+AI-written code was not accepted on trust. These issues were found and fixed
+during the process:
+
+| Found by | Problem | Fix |
+|---|---|---|
+| Inspecting the generated word lists | A plural (`KNIVES`) and proper names (`PARIS`, `TEXAS`, `JONES`…) had become possible answers. | Added the `-VES` plural rule with tests, and an answer-exclusions list (names, profanity). |
+| My browser testing | Visiting `/games/abc` showed a technical message (`game_id: Input should be a valid UUID`). | A malformed id now returns 404 "not found" like any unknown game; tests updated. |
+| AI self-review before testing | After a rejected guess, the *next* row would have shaken after a valid submit. | Reset the rejection count on success; regression test added. |
+| Writing the response schemas | SQLite drops timezones, so timestamps would have been shown in the wrong time zone. | Timestamps are re-marked as UTC; test added. |
+| Writing the storage tests | SQLite ignores foreign keys by default, so orphaned guesses could be saved. | Foreign keys switched on for every connection; test added. |
+| AI, while designing the game page | Two very fast Enter presses could submit the same guess twice. | A ref blocks a second request while one is in flight. |
+| Verifying the Docker build | The image included the local virtualenv and game database. | `.dockerignore` excludes them. |
+| Edge-case testing I asked for before submitting | Simultaneous guesses on one game returned 500 errors (27 of 40 requests). I had earlier left this out of scope as unlikely; testing proved it real. | Caught the database's duplicate rejection and return 409 with a retry message; regression test added. |
+
+### What the AI did not do
+
+- **Credentials and accounts** stayed with me: GitHub login and token, and the
+  Docker Desktop installation.
+- **Final approval:** every push to GitHub happened only after I had run the
+  tests and the manual checks for that phase.
